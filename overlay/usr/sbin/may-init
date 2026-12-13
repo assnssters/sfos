@@ -1,6 +1,0 @@
-#!/bin/sh
-test -t 1
-echo 'May OS 1 | Ubuntu 24.04 LTS amd64'
-echo 'apt update && apt install hello'
-export PS1='may# '
-exec /bin/sh -i

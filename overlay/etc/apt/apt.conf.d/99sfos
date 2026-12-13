@@ -1,4 +1,4 @@
-// SF's console has no pseudoterminals and its network stack is IPv4-only.
+// SF Kernel's console has no pseudoterminals and its network stack is IPv4-only.
 DPkg::Use-Pty "false";
 Dpkg::Progress-Fancy "false";
 APT::Color "false";
