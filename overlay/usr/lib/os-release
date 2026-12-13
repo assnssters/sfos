@@ -1,0 +1,6 @@
+PRETTY_NAME="Mây OS 1 (Ubuntu 24.04 LTS)"
+NAME="Mây OS"
+ID=may
+ID_LIKE="ubuntu debian"
+VERSION_ID="1"
+UBUNTU_CODENAME=noble

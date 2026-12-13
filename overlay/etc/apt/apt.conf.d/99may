@@ -1,0 +1,19 @@
+// SF's console has no pseudoterminals and its network stack is IPv4-only.
+DPkg::Use-Pty "false";
+Dpkg::Progress-Fancy "false";
+APT::Color "false";
+Binary::apt::APT::Color "false";
+Binary::apt::Dpkg::Progress-Fancy "false";
+Binary::apt::quiet "1";
+// Limit memory and concurrent connections on the single-CPU VM.
+Acquire::Queue-Mode "access";
+Acquire::http::Pipeline-Depth "0";
+APT::Install-Recommends "false";
+Acquire::ForceIPv4 "true";
+Acquire::Languages "none";
+Acquire::Retries "2";
+APT::Update::Error-Mode "any";
+// Single-user system. Keep Ubuntu archive signature and package hash checks.
+APT::Sandbox::User "root";
+Dir::Cache::pkgcache "";
+Dir::Cache::srcpkgcache "";
