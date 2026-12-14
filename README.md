@@ -1,68 +1,51 @@
 # SFOS 1.1
 
-SFOS là hệ thống tệp amd64 dựa trên [Ubuntu Base 24.04.4 LTS](https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/). Repo này chỉ dựng **`build/sfos.ext4`**. [SF Kernel](https://github.com/assnssters/sf-kernel) cung cấp đĩa khởi động riêng và gắn bản sao của ảnh này vào `/` qua virtio-blk trong QEMU. Có thể thay kernel và giữ nguyên các gói đã cài.
+**English** · [Tiếng Việt](README.vi.md) · [SF Kernel](https://github.com/assnssters/sf-kernel) · [SF Desktop](https://github.com/assnssters/sf-desktop)
 
-## Chạy từ bản phát hành
+SFOS provides an amd64 root filesystem based on [Ubuntu Base 24.04.4 LTS](https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/). This repository builds `build/sfos.ext4`. SF Kernel adds the boot loader and kernel, and can package the filesystem into a writable raw disk for USB or IDE. KDE Plasma and the Windows runtime are selected at kernel build time.
 
-Trên Linux có Python 3 và QEMU x86-64, tải `sfos-v1.1.0-amd64.ext4.gz` từ [SFOS v1.1.0](https://github.com/assnssters/sfos/releases/tag/v1.1.0) và `sf-kernel-v0.4.0-x86_64.tar.gz` từ [SF Kernel v0.4.0](https://github.com/assnssters/sf-kernel/releases/tag/v0.4.0). Mỗi bản có `SHA256SUMS` để kiểm tra trong từng thư mục tải xuống bằng `sha256sum -c SHA256SUMS`.
+## Build and boot
 
-Nếu đặt hai gói cạnh nhau, chạy các lệnh sau.
-
-```sh
-tar -xzf sf-kernel-v0.4.0-x86_64.tar.gz
-cd sf-kernel-v0.4.0-x86_64
-./run.sh sfos ../sfos-v1.1.0-amd64.ext4.gz
-```
-
-Lần đầu khởi động SFOS, trình chạy giải nén ảnh vào `state/sfos/rootfs.ext4`. Dùng `exit` ở dấu nhắc `sfos#` để ghi dữ liệu và tắt máy. Lần sau, chỉ cần `./run.sh sfos`. Dùng `SFOS_DIR=/đường/dẫn/tới/thư-mục` để chọn nơi lưu khác, kể cả khi đổi phiên bản kernel. `/tmp` nằm trong RAM.
-
-## Dựng từ mã nguồn
-
-Trong thư mục `sfos/`, cài các công cụ dựng filesystem trên Debian hoặc Ubuntu và chạy `make` với tài khoản thường.
+Place `sfos` and `sf-kernel` in the same parent directory. Install the [kernel build tools](https://github.com/assnssters/sf-kernel#build-and-boot) on the host. From `sfos`, run the following commands as a regular user.
 
 ```sh
 sudo apt-get install make bash curl ca-certificates coreutils findutils tar gzip fakeroot e2fsprogs
 make
+make -C ../sf-kernel -j4 sfos DESKTOP=none WINDOWS=off
 ```
 
-[Makefile](Makefile) tải Ubuntu Base. [filesystem.sh](filesystem.sh) kiểm tra SHA256, giải nén với UID/GID gốc, áp dụng [`overlay/`](overlay/), dựng ext4 bằng `mke2fs -d` rồi chạy `e2fsck -fn`. Quá trình này dùng `fakeroot` khi chạy với tài khoản thường và không cần mount. Ảnh gốc có nhãn `sfos-root`, block 4 KiB và kích thước mặc định 1 GiB. Dung lượng trên máy chủ tăng dần theo lượng dữ liệu ghi vào ảnh.
+At `sfos#`, use `exit` on tty1 to flush the filesystem and shut down. The first launch copies the seed into `state/sfos/rootfs.ext4` in the kernel checkout. Later launches reuse that copy, including your packages and files. Set `SFOS_DIR` to a different directory for a new machine. `/tmp` lives in RAM.
 
-- Dùng `make BASE=/path/to/ubuntu-base-24.04.4-base-amd64.tar.gz` để dùng tệp đã tải. SHA256 của nguồn là `c1e67ef7b17a6300e136118bd1dc04725009cb376c1aad10abcf8cd453628d58`.
-- Dùng `make SIZE=2G` khi dựng mới để đổi dung lượng. Nếu đã có ảnh, xóa riêng `build/sfos.ext4` trước khi dựng lại. `make clean` xóa cả thư mục `build/` của SFOS.
-- Các gói Ubuntu giữ thông tin bản quyền trong `/usr/share/doc/*/copyright`. Danh sách phiên bản nằm trong `/var/lib/dpkg/status`.
+To use the [published filesystem](https://github.com/assnssters/sfos/releases/tag/v1.1.0), download `sfos-v1.1.0-amd64.ext4.gz`, verify it against `SHA256SUMS` and set `SFOS_FS` to its absolute path on the kernel build command. The compressed file can be used directly.
 
-Để khởi động ảnh, đặt `sfos/` và `sf-kernel/` cạnh nhau. Sau khi cài [công cụ dựng SF Kernel](https://github.com/assnssters/sf-kernel#biên-dịch-và-chạy-thử), chạy từ thư mục `sfos/`.
+## Raw disk and desktop options
+
+Run these commands from `sfos` to build a native desktop disk, boot it as USB, then restart it as IDE after shutdown.
 
 ```sh
-make -C ../sf-kernel -j8 sfos-image
-make -C ../sf-kernel sfos
+make -C ../sf-kernel -j4 raw DESKTOP=native WINDOWS=win64
+make -C ../sf-kernel raw-usb DESKTOP=native SF_GUI=1
+make -C ../sf-kernel raw-run DESKTOP=native SF_GUI=1
 ```
 
-SF tạo `state/sfos/boot.img` từ `build/boot.bin` và `build/kernel.bin` của dự án kernel. SF chỉ sao chép `build/sfos.ext4` khi thư mục trạng thái chưa có `rootfs.ext4`. Để thử một ảnh mới mà vẫn giữ hệ thống cũ, chạy `make -C ../sf-kernel sfos SFOS_DIR=state/sfos-thu`.
+The disk is `../sf-kernel/state/raw/sfos-native.img`. Choose a new `RAW_IMAGE` path for a second build. The image includes three partitions. SFOS occupies the writable third partition. The [boot path](https://github.com/assnssters/sf-kernel#raw-disk-and-usb) uses legacy x86-64 BIOS EDD and has been verified with QEMU USB storage and IDE.
 
-Nếu đã dùng bản v1.0.0, dữ liệu cũ vẫn nằm trong `state/may/` của repo kernel. Sau khi tắt máy ảo cũ, có thể mở lại volume đó bằng `make -C ../sf-kernel sfos SFOS_DIR=state/may CMD=/sbin/may-init`. Volume này vẫn dùng tên và init của bản v1.0.0.
+For KDE Plasma 6.6.7, install the [Plasma dependencies](https://github.com/assnssters/sf-desktop/blob/main/docs/plasma.md) on Ubuntu 26.04 and select `DESKTOP=plasma` on all three commands. At `sfos#`, type `xstart`. Open Terminal from the panel and press **Alt+Esc** to return to the console. The Plasma builder expands a fresh copy of the seed by 768 MiB.
 
-## Cài gói trong máy ảo
+`WINDOWS=off` omits the Windows DLLs. `win64` includes the x64 runtime with selected Wine implementations. `wow64` adds i386 console support. Supply your own applications through `WIN_APPS` at build time and run them from `/Windows/Apps/`. Plasma displays supported x64 Win32 controls through Qt and KDE.
 
-[`/sbin/sfos-init`](overlay/usr/sbin/sfos-init) mở `/bin/sh` với quyền root. Tại dấu nhắc `sfos#`, dùng APT và dpkg có sẵn trong Ubuntu Base.
+## Packages and storage
 
 ```sh
 apt update
-apt install -y hello bc file
-hello
-echo '6*7' | bc
-file /usr/bin/hello
-dpkg -s hello
+apt install -y file
+file /bin/bash
 dpkg --audit
 exit
 ```
 
-Sau khi khởi động lại, `hello` in `Hello, world!` và `bc` vẫn dùng được. Để kiểm tra tự động trên một bản sao tạm, chạy `make -C ../sf-kernel test-apt`. Bài thử cần kết nối Internet qua IPv4. Xem [log APT qua hai lần khởi động](docs/apt.log) và [kết quả cài curl, wget, nano](docs/apt-tools.log).
+The [APT sources](overlay/etc/apt/sources.list.d/ubuntu.sources) enable `main` for `noble`, `noble-updates` and `noble-security`. APT uses Ubuntu archive signatures and package hashes. The [single-user configuration](overlay/etc/apt/apt.conf.d/99sfos) uses IPv4, runs downloads as root and disables progress PTYs, translations and automatic installation of recommended packages. The guest uses DHCP. Packages requiring a full systemd session and distribution upgrades are outside the verified configuration.
 
-![Cài hello từ kho Ubuntu và kiểm tra phiên bản SFOS trong QEMU](docs/sfos.png)
+The [build script](filesystem.sh) checks the Ubuntu Base SHA-256, preserves owners, applies the [overlay](overlay/), creates the filesystem with `mke2fs -d` and runs `e2fsck -fn`. It uses `fakeroot` for non-root builds and requires no mount. The default sparse ext4 filesystem is 1 GiB with 4 KiB blocks and label `sfos-root`.
 
-### Phạm vi hỗ trợ
-
-- [Nguồn APT](overlay/etc/apt/sources.list.d/ubuntu.sources) bật `main` của `noble`, `noble-updates` và `noble-security`. APT kiểm tra chữ ký `InRelease` bằng Ubuntu archive keyring và mã băm của gói tải về. QEMU cấp mạng qua DHCP. Đồng hồ RTC của QEMU cần đúng giờ UTC để kiểm tra hạn của chỉ mục.
-- [Cấu hình APT](overlay/etc/apt/apt.conf.d/99sfos) dùng IPv4, tắt PTY, bản dịch và cài tự động các gói `Recommends`. Các gói bắt buộc vẫn được cài. Trong môi trường một người dùng này, tiến trình tải gói cũng chạy với quyền root.
-- Đã thử các tiện ích dòng lệnh trên SF Kernel với 896 MiB RAM và một CPU. Cài gói yêu cầu `systemd`, chạy dịch vụ nền và nâng cấp toàn bộ hệ thống chưa được kiểm chứng. Một số ứng dụng toàn màn hình cần terminal hỗ trợ nhiều tính năng hơn VGA của SF.
+Use `make SIZE=2G` for a larger initial filesystem or `make BASE=/path/to/ubuntu-base-24.04.4-base-amd64.tar.gz` for an existing archive. `make clean` removes the SFOS `build/` directory, including the generated seed. Package versions are recorded in `/var/lib/dpkg/status` and license notices in `/usr/share/doc/*/copyright`.

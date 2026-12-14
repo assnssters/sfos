@@ -1,5 +1,4 @@
 #!/bin/sh
 echo 'SFOS 1.1 | Ubuntu 24.04 LTS amd64'
-echo 'apt update && apt install hello'
 export PS1='sfos# '
 exec /bin/sh -i
